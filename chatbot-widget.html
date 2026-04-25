@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoPack Chatbot</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            overflow: hidden;
+        }
+
+        /* Chat container */
+        .chat-widget {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .chat-header {
+            background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .chat-header-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        .chat-header-text h3 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .chat-header-text p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        /* Messages area */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .message-bot {
+            background: #F1F8E9;
+            color: #33691E;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        .message-user {
+            background: #E3F2FD;
+            color: #1565C0;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .message-bot strong {
+            color: #1B5E20;
+        }
+
+        /* Quick replies */
+        .quick-replies {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .quick-reply {
+            background: white;
+            border: 1px solid #4CAF50;
+            color: #2E7D32;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .quick-reply:hover {
+            background: #4CAF50;
+            color: white;
+        }
+
+        /* Input area */
+        .chat-input-area {
+            padding: 12px 16px;
+            border-top: 1px solid #E0E0E0;
+            display: flex;
+            gap: 8px;
+        }
+        .chat-input {
+            flex: 1;
+            border: 1px solid #E0E0E0;
+            border-radius: 24px;
+            padding: 10px 16px;
+            font-size: 14px;
+            outline: none;
+        }
+        .chat-input:focus {
+            border-color: #4CAF50;
+        }
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        .send-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* Typing indicator */
+        .typing {
+            display: none;
+            align-self: flex-start;
+            background: #F1F8E9;
+            padding: 12px 16px;
+            border-radius: 16px;
+            border-bottom-left-radius: 4px;
+        }
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+        }
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #4CAF50;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-widget">
+        <div class="chat-header">
+            <div class="chat-header-icon">🤖</div>
+            <div class="chat-header-text">
+                <h3>Asistente EcoPack</h3>
+                <p>Packaging sostenible para tu negocio</p>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="messages">
+            <!-- Los mensajes aparecerán aquí -->
+        </div>
+
+        <div class="typing" id="typing">
+            <div class="typing-dots">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <input type="text" class="chat-input" id="input" placeholder="Escribe tu pregunta..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // BASE DE DATOS DE PRODUCTOS
+        // ============================================================
+        const productos = [
+            {
+                "id": "EP-001", "nombre": "Caja Kraft para Hamburguesa",
+                "categoria": "Cajas Take Away", "subcategoria": "Hamburguesas",
+                "material": "Cartón Kraft 100% reciclado",
+                "dimensiones": {"largo": 14.5, "ancho": 14.5, "alto": 8, "unidad": "cm"},
+                "capacidad": "Hamburguesa estándar + toppings",
+                "resistencia": "Antigrasa, resistente a humedad",
+                "certificaciones": ["FSC", "Apto contacto alimentario (EU 10/2011)", "Compostable EN 13432"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 1000, "tecnicas": ["Impresión flexografía 1-4 colores", "Serigrafía", "Etiquetado"], "plazo": "15-20 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 400, "unidades_bolsa": 25},
+                "precio_indicativo": "Consultar (desde 0.12€/ud en volumen)",
+                "huella_carbono": {"valor": "45g CO2e/unidad", "certificacion": "Calculado según ISO 14067", "nota": "Incluye transporte desde planta productora"},
+                "ciclo_vida": "Uso único → reciclaje papel/cartón → compostaje industrial (90 días)",
+                "usos_recomendados": ["Hamburgueserías", "Food trucks", "Delivery gourmet"]
+            },
+            {
+                "id": "EP-002", "nombre": "Caja Kraft para Hamburguesa XXL",
+                "categoria": "Cajas Take Away", "subcategoria": "Hamburguesas",
+                "material": "Cartón Kraft 350g/m2 reforzado",
+                "dimensiones": {"largo": 16, "ancho": 16, "alto": 10, "unidad": "cm"},
+                "capacidad": "Hamburguesa doble/triple + guarnición",
+                "resistencia": "Extra antigrasa, doble capa interior",
+                "certificaciones": ["FSC", "Apto contacto alimentario", "OK Compost INDUSTRIAL"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 1000, "tecnicas": ["Impresión offset hasta 6 colores", "Troquelado ventana", "Barniz UV"], "plazo": "20-25 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 300, "unidades_bolsa": 20},
+                "precio_indicativo": "Consultar (desde 0.18€/ud en volumen)",
+                "huella_carbono": {"valor": "62g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Mayor gramaje implica mayor impacto, pero compensado por durabilidad"},
+                "ciclo_vida": "Uso único → reciclaje → compostaje industrial",
+                "usos_recomendados": ["Hamburgueserías premium", "Gourmet delivery", "Eventos"]
+            },
+            {
+                "id": "EP-003", "nombre": "Bolsa de Papel Kraft con Asas",
+                "categoria": "Bolsas", "subcategoria": "Take Away",
+                "material": "Papel Kraft 80g/m2 con asas planas",
+                "dimensiones": {"largo": 32, "ancho": 12, "alto": 42, "unidad": "cm"},
+                "capacidad": "2-3 envases medianos",
+                "resistencia": "Hasta 5kg de carga",
+                "certificaciones": ["FSC", "Reciclable", "Apto contacto alimentario"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 500, "tecnicas": ["Impresión flexografía 1-2 colores", "Serigrafía", "Hot stamping"], "plazo": "10-15 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 250, "unidades_paquete": 50},
+                "precio_indicativo": "Consultar (desde 0.25€/ud)",
+                "huella_carbono": {"valor": "28g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Biodegradable en entorno natural (180 días)"},
+                "ciclo_vida": "Uso único → reciclaje papel → biodegradación",
+                "usos_recomendados": ["Restauración", "Retail alimentación", "Mercados"]
+            },
+            {
+                "id": "EP-004", "nombre": "Vaso Cartón para Bebidas Calientes 12oz",
+                "categoria": "Vasos", "subcategoria": "Bebidas",
+                "material": "Cartón recubierto PLA (sin plástico tradicional)",
+                "dimensiones": {"diametro": 9, "alto": 11, "unidad": "cm", "capacidad_ml": 350},
+                "capacidad": "Café, té, chocolate caliente",
+                "resistencia": "Hasta 100°C, pared doble (air gap)",
+                "certificaciones": ["OK Compost INDUSTRIAL", "Apto contacto alimentario", "Sin BPA"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 5000, "tecnicas": ["Impresión offset", "Foil stamping"], "plazo": "25-30 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 1000, "unidades_paquete": 50},
+                "precio_indicativo": "Consultar (desde 0.08€/ud)",
+                "huella_carbono": {"valor": "35g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Revestimiento PLA reduce huella vs PE tradicional"},
+                "ciclo_vida": "Uso único → compostaje industrial (PLA) + reciclaje cartón",
+                "usos_recomendados": ["Cafeterías", "Food trucks", "Catering"]
+            },
+            {
+                "id": "EP-005", "nombre": "Bandeja Fast Food con Compartimentos",
+                "categoria": "Bandejas", "subcategoria": "Multifood",
+                "material": "Bagazo de caña de azúcar (compostable)",
+                "dimensiones": {"largo": 25, "ancho": 20, "alto": 4, "unidad": "cm"},
+                "capacidad": "3 compartimentos: principal + 2 guarniciones",
+                "resistencia": "Antigrasa, apto microondas (2 min), congelador",
+                "certificaciones": ["OK Compost HOME", "FDA", "Apto contacto alimentario"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 3000, "tecnicas": ["Embossing logo", "Etiquetado"], "plazo": "20 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 500, "unidades_paquete": 25},
+                "precio_indicativo": "Consultar (desde 0.35€/ud)",
+                "huella_carbono": {"valor": "52g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Material residual agrícola, huella negativa en origen"},
+                "ciclo_vida": "Uso único → compostaje doméstico (180 días) → fertilizante",
+                "usos_recomendados": ["Menús del día", "Catering", "Colectividades"]
+            },
+            {
+                "id": "EP-006", "nombre": "Caja Pizza Cartón Blanco 33cm",
+                "categoria": "Cajas Take Away", "subcategoria": "Pizza",
+                "material": "Cartón corrugado microcanal B-flute",
+                "dimensiones": {"largo": 33, "ancho": 33, "alto": 4, "unidad": "cm"},
+                "capacidad": "Pizza hasta 33cm diámetro",
+                "resistencia": "Resistencia vertical 15kg, aislante térmico",
+                "certificaciones": ["FSC", "Reciclable", "Apto contacto alimentario"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 500, "tecnicas": ["Impresión flexografía 1-3 colores", "Troquelado ventilación"], "plazo": "12-18 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 100, "unidades_paquete": 10},
+                "precio_indicativo": "Consultar (desde 0.45€/ud)",
+                "huella_carbono": {"valor": "78g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Formato optimizado para apilamiento (menos transporte)"},
+                "ciclo_vida": "Uso único → reciclaje cartón → nueva producción",
+                "usos_recomendados": ["Pizzerías", "Delivery", "Take away"]
+            },
+            {
+                "id": "EP-007", "nombre": "Envase MultiFood Kraft con Ventana",
+                "categoria": "Envases", "subcategoria": "Multifood",
+                "material": "Cartón Kraft + ventana PLA transparente",
+                "dimensiones": {"largo": 15, "ancho": 12, "alto": 6, "unidad": "cm"},
+                "capacidad": "Ensaladas, poke bowls, pasta fría",
+                "resistencia": "Antigrasa, apto frío (no caliente >60°C en ventana)",
+                "certificaciones": ["FSC", "OK Compost INDUSTRIAL", "Apto contacto alimentario"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 2000, "tecnicas": ["Impresión offset", "Pegatinas personalizadas"], "plazo": "18-22 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 300, "unidades_paquete": 15},
+                "precio_indicativo": "Consultar (desde 0.55€/ud)",
+                "huella_carbono": {"valor": "68g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Ventana PLA añade 15g CO2e vs versión sin ventana"},
+                "ciclo_vida": "Uso único → separar ventana PLA de cartón → compostaje + reciclaje",
+                "usos_recomendados": ["Ensaladerías", "Poke", "Gourmet delivery"]
+            },
+            {
+                "id": "EP-008", "nombre": "Palillos de Madera Envueltos Individual",
+                "categoria": "Cubiertos", "subcategoria": "Complementos",
+                "material": "Madera de abedul certificada",
+                "dimensiones": {"largo": 20, "unidad": "cm"},
+                "capacidad": "N/A - Cubiertos desechables",
+                "resistencia": "Resistente, sin astillas",
+                "certificaciones": ["FSC", "Apto contacto alimentario"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 10000, "tecnicas": ["Grabado láser logo", "Fundas personalizadas"], "plazo": "15 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 1000, "unidades_paquete": 100},
+                "precio_indicativo": "Consultar (desde 0.03€/ud)",
+                "huella_carbono": {"valor": "4g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Muy bajo impacto, biodegradable natural"},
+                "ciclo_vida": "Uso único → compostaje doméstico → biodegradación (90 días)",
+                "usos_recomendados": ["Asiático", "Sushi", "Delivery", "Eventos"]
+            },
+            {
+                "id": "EP-009", "nombre": "Papel Antigrasa para Hamburguesas",
+                "categoria": "Papeles", "subcategoria": "Envoltorios",
+                "material": "Papel kraft 40g/m2 tratado silicona",
+                "dimensiones": {"largo": 30, "ancho": 30, "unidad": "cm"},
+                "capacidad": "Envoltura hamburguesas, perritos, bocadillos",
+                "resistencia": "Antigrasa, antiadherente",
+                "certificaciones": ["FSC", "Apto contacto alimentario", "Compostable"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 5000, "tecnicas": ["Impresión flexografía", "Patrones personalizados"], "plazo": "15-20 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 5000, "unidades_paquete": 500},
+                "precio_indicativo": "Consultar (desde 0.015€/ud)",
+                "huella_carbono": {"valor": "8g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Muy eficiente por unidad funcional"},
+                "ciclo_vida": "Uso único → compostaje/reciclaje",
+                "usos_recomendados": ["Hamburgueserías", "Food trucks", "Kebab"]
+            },
+            {
+                "id": "EP-010", "nombre": "Tarrina Sopera Kraft con Tapa",
+                "categoria": "Tarrinas", "subcategoria": "Sopas/Cremas",
+                "material": "Cartón Kraft + revestimiento PLA interior",
+                "dimensiones": {"diametro": 9, "alto": 9, "unidad": "cm", "capacidad_ml": 500},
+                "capacidad": "Sopas, cremas, gazpacho, yogurt",
+                "resistencia": "Apto microondas (3 min), congelador, líquidos calientes",
+                "certificaciones": ["OK Compost INDUSTRIAL", "Apto contacto alimentario", "Sin BPA"],
+                "personalizacion": {"disponible": true, "minimo_unidades": 3000, "tecnicas": ["Impresión offset", "Etiquetado"], "plazo": "20-25 días hábiles"},
+                "stock": {"disponible": true, "unidades_caja": 500, "unidades_paquete": 25},
+                "precio_indicativo": "Consultar (desde 0.28€/ud con tapa)",
+                "huella_carbono": {"valor": "42g CO2e/unidad", "certificacion": "ISO 14067", "nota": "Tapa PP reciclable añade 8g CO2e"},
+                "ciclo_vida": "Uso único → separar tapa de tarrina → reciclaje/compostaje",
+                "usos_recomendados": ["Sopas para llevar", "Catering", "Delivery"]
+            }
+        ];
+
+        const empresa = {
+            nombre: "EcoPack Distribuciones",
+            eslogan: "Packaging sostenible para tu negocio",
+            contacto: { telefono: "+34 900 123 456", email: "hola@ecopack-demo.es", horario: "Lunes a Viernes 8:00 - 18:00h" }
+        };
+
+        // ============================================================
+        // LÓGICA DEL CHATBOT
+        // ============================================================
+        function detectarIntencion(mensaje) {
+            const m = mensaje.toLowerCase();
+            const intenciones = {
+                "SALUDO": { peso: 10, keywords: ['hola','buenos días','buenas tardes','hey','saludos'], regex: /\b(hola|hey|saludos)\b/ },
+                "DESPEDIDA": { peso: 10, keywords: ['adiós','hasta luego','chao','bye','gracias por todo'], regex: /\b(adiós|hasta luego|chao|bye)\b/ },
+                "EMPRESA": { peso: 9, keywords: ['quiénes sois','qué hacéis','empresa','servicios','contacto','teléfono','email'], regex: /\b(quiénes|qué hac|empresa|servicios|contacto|teléfono|email)\b/ },
+                "SOSTENIBILIDAD": { peso: 8, keywords: ['huella de carbono','co2','sostenible','ecológico','compostable','reciclable','lca','ciclo de vida','biodegradable'], regex: /\b(huella de carbono|co2|sostenible|ecológico|compostable|reciclable|lca|ciclo de vida|biodegradable)\b/ },
+                "PERSONALIZACION": { peso: 8, keywords: ['personalizar','personalización','logo','impresión','diseño propio','custom','estampar'], regex: /\b(personalizar|personalización|logo|impresión|diseño propio|custom|estampar)\b/ },
+                "PRECIOS": { peso: 9, keywords: ['precio','precios','cuánto cuesta','cuánto valen','tarifa','euros','€','coste','descuento','oferta','cuestan','valen'], regex: /\b(precio|cuánto cuesta|cuánto valen|cuestan|valen|tarifa|descuento|oferta)\b/ },
+                "PLAZOS": { peso: 8, keywords: ['plazo','plazos','entrega','tiempo','cuándo','días','stock','disponible','urgente','llegaría'], regex: /\b(plazo|entrega|cuándo|disponible|urgente|stock|llegaría)\b/ },
+                "MEDIDA": { peso: 8, keywords: ['a medida','customizado','no tenéis','no está','especial','moldes','diseño propio','no encuentro'], regex: /\b(a medida|customizado|especial|moldes|diseño propio|no tenéis|no está|no encuentro)\b/ },
+                "NORMATIVA": { peso: 8, keywords: ['certificado','certificación','normativa','fda','fsc','contacto alimentario','legal','reglamento'], regex: /\b(certificado|normativa|fda|fsc|reglamento|legal|apto alimentario)\b/ },
+                "MINIMOS": { peso: 9, keywords: ['mínimo','mínimos','cantidad mínima','pedido mínimo','desde cuántas','mínima','unidades mínimas','lote mínimo'], regex: /\b(mínimo|pedido mínimo|cantidad mínima|lote mínimo)\b/ }
+            };
+
+            let maxScore = 0, maxIntencion = null;
+            for (const [intencion, config] of Object.entries(intenciones)) {
+                let score = 0;
+                for (const kw of config.keywords) if (m.includes(kw)) score += config.peso;
+                if (config.regex.test(m)) score += config.peso * 0.5;
+                if (score > maxScore) { maxScore = score; maxIntencion = intencion; }
+            }
+            return maxScore >= 8 ? maxIntencion : null;
+        }
+
+        function buscarProductos(query, topK = 3) {
+            const q = query.toLowerCase();
+            const scores = productos.map(p => {
+                let score = 0;
+                const campos = [p.nombre, p.categoria, p.subcategoria, p.material, p.capacidad, p.resistencia, p.certificaciones.join(' '), p.usos_recomendados.join(' ')];
+                const texto = campos.join(' ').toLowerCase();
+                const pq = [...q.matchAll(/\b\w+\b/g)].map(m => m[0]);
+                const pt = [...texto.matchAll(/\b\w+\b/g)].map(m => m[0]);
+                const coincidencias = pq.filter(x => pt.includes(x));
+                score += coincidencias.length * 2;
+                pq.forEach(pal => { if (p.nombre.toLowerCase().includes(pal)) score += 4; });
+                pq.forEach(pal => { if (p.categoria.toLowerCase().includes(pal)) score += 2; });
+                return { score, producto: p };
+            });
+            scores.sort((a, b) => b.score - a.score);
+            return scores.filter(s => s.score > 2).slice(0, topK).map(s => s.producto);
+        }
+
+        function formatDim(dims) {
+            if (dims.largo && dims.ancho && dims.alto) return `${dims.largo}×${dims.ancho}×${dims.alto} ${dims.unidad}`;
+            if (dims.diametro && dims.alto) return `${dims.diametro}Ø×${dims.alto} ${dims.unidad}`;
+            if (dims.largo) return `${dims.largo} ${dims.unidad}`;
+            return "Consultar ficha técnica";
+        }
+
+        function generarRespuesta(mensaje) {
+            const intencion = detectarIntencion(mensaje);
+
+            if (intencion === "SALUDO") {
+                return `¡Hola! 👋 Bienvenido a **${empresa.nombre}**\n\nSoy tu asistente virtual especializado en packaging para take away y hostelería. Puedo ayudarte con:\n\n🔍 **Buscar productos** en nuestro catálogo\n📐 **Consultar especificaciones** técnicas\n🌱 **Información sostenible** (huella de carbono, certificaciones)\n🎨 **Personalización** con logo\n💰 **Orientación de precios**\n📦 **Plazos de entrega**\n\n¿Qué necesitas hoy?`;
+            }
+            if (intencion === "DESPEDIDA") {
+                return `¡Un placer haber ayudado! 🙌\n\n📞 ${empresa.contacto.telefono}\n📧 ${empresa.contacto.email}\n\n¡Que tengas un buen día!`;
+            }
+            if (intencion === "EMPRESA") {
+                return `**${empresa.nombre}** — ${empresa.eslogan}\n\nSomos distribuidores especializados en packaging desechable para hostelería, take away y delivery.\n\n**Servicios:**\n  • Distribución mayorista de packaging take away\n  • Personalización con logo y diseño propio\n  • Asesoría en sostenibilidad y normativa alimentaria\n  • Stock permanente en almacén propio\n  • Entrega 24-48h en península\n\n📞 ${empresa.contacto.telefono}\n📧 ${empresa.contacto.email}\n🕐 ${empresa.contacto.horario}`;
+            }
+            if (intencion === "SOSTENIBILIDAD") {
+                const prods = buscarProductos(mensaje);
+                if (prods.length > 0 && /caja|vaso|bolsa|bandeja|tarrina|envase|papel|palillo/.test(mensaje.toLowerCase())) {
+                    const p = prods[0];
+                    return `**🌱 Datos sostenibles de ${p.nombre}:**\n\n• **Huella de carbono:** ${p.huella_carbono.valor}\n• **Certificación:** ${p.huella_carbono.certificacion}\n• **Nota:** ${p.huella_carbono.nota}\n• **Ciclo de vida:** ${p.ciclo_vida}\n\n**Certificaciones ambientales:**\n${p.certificaciones.filter(c => /fsc|compost|ok |recicl|iso/.test(c.toLowerCase())).map(c => '  🏆 ' + c).join('\n')}\n\n¿Necesitas el análisis LCA completo?`;
+                }
+                return `**🌱 Compromiso sostenible de EcoPack:**\n\n• **Reglamento EU:** Cumplimiento del Reglamento de Envases 2024\n• **Certificaciones:** FSC, OK Compost, EN 13432, ISO 14067\n• **Huella de carbono:** Calculada y auditada por producto\n• **Economía circular:** Diseñamos para reciclaje o compostaje\n\n**Nuestros materiales:**\n• Cartón Kraft 100% reciclado (FSC)\n• Bagazo de caña de azúcar (residual agrícola)\n• PLA (bioplástico de origen vegetal)\n• Papeles tratados silicona (compostables)\n\n¿Quieres que busque el dato sostenible de un producto concreto?`;
+            }
+            if (intencion === "PERSONALIZACION") {
+                return `**🎨 Servicio de personalización:**\n\nPodemos personalizar casi todos nuestros productos con:\n• **Logo de tu marca** (impresión flexografía, offset, serigrafía)\n• **Colores corporativos** (hasta 6 colores según técnica)\n• **Diseños exclusivos** (patrones, ilustraciones, mensajes)\n• **Ventanas troqueladas**, acabados especiales (barniz UV, foil)\n\n**Proceso:**\n1. Nos envías el logo/diseño (AI, PDF, EPS)\n2. Preparamos prototipo digital (48h)\n3. Aprobación y producción\n4. Entrega en 15-30 días según producto\n\n**Mínimos:**\n• Bolsas papel: desde 500 uds\n• Cajas cartón: desde 1.000 uds\n• Vasos cartón: desde 5.000 uds\n• Palillos/cubiertos: desde 10.000 uds\n\n¿Tienes ya un diseño o necesitas asesoría creativa?`;
+            }
+            if (intencion === "PRECIOS") {
+                return `**💰 Política de precios:**\n\nLos precios varían según:\n• Volumen de pedido (descuentos progresivos)\n• Personalización (técnica y colores)\n• Frecuencia de compra (clientes habituales)\n\n**Orientación de precios de nuestro catálogo:**\n• Cajas Kraft hamburguesa: desde 0.12€/ud\n• Bolsas papel con asas: desde 0.25€/ud\n• Vasos cartón 12oz: desde 0.08€/ud\n• Bandejas bagazo: desde 0.35€/ud\n• Papel antigrasa: desde 0.015€/ud\n\n**Para un presupuesto exacto necesito:**\n• Producto y cantidad\n• ¿Con o sin personalización?\n• Dirección de entrega\n\n¿Sobre qué producto necesitas precio? Te preparo un presupuesto en 24h.`;
+            }
+            if (intencion === "PLAZOS") {
+                return `**📦 Plazos de entrega:**\n\n**Productos en stock:**\n• Pedido antes 14:00h → envío mismo día\n• Entrega península: 24-48h\n• Baleares: 48-72h\n• Canarias/Internacional: consultar\n\n**Productos personalizados:**\n• Diseño y prototipo: 2-5 días\n• Producción: 15-30 días según producto y cantidad\n• Envío: 24-48h desde finalización\n\n**Mínimo para envío gratuito:** 300€\n\n¿Necesitas un pedido urgente? Tenemos servicio express con entrega 24h (suplemento aplicable).`;
+            }
+            if (intencion === "MEDIDA") {
+                return `**📐 Productos a medida:**\n\nSi no encuentras lo que necesitas en catálogo, podemos desarrollarlo:\n\n**¿Qué tipo de producto necesitas?**\n• Cajas con dimensiones específicas\n• Formatos exclusivos (no estándar)\n• Materiales alternativos (bambú, caña de azúcar, etc.)\n• Combinaciones especiales (envase + tapa personalizada)\n\n**Proceso de desarrollo:**\n1. Briefing de necesidades (dimensiones, uso, cantidad estimada)\n2. Propuesta técnica y económica (5-7 días)\n3. Prototipo físico (si se requiere)\n4. Aprobación y producción en serie\n\n**Nota:** Para productos a medida el mínimo suele ser 3.000-5.000 unidades según complejidad.\n\n¿Puedes describirme qué necesitas exactamente?`;
+            }
+            if (intencion === "NORMATIVA") {
+                return `**📋 Certificaciones y normativa:**\n\nTodos nuestros productos cumplen con:\n\n**Reglamentación EU:**\n• Reglamento (CE) 1935/2004 — Materiales en contacto con alimentos\n• Reglamento (CE) 2023/2006 — Buenas prácticas de fabricación\n• Reglamento de Envases y Residuos de Envases 2024\n• Directiva reducción plásticos de un solo uso (SUP)\n\n**Certificaciones disponibles:**\n• ✅ FSC (cadena de custodia papel/cartón)\n• ✅ OK Compost INDUSTRIAL / HOME\n• ✅ EN 13432 (compostabilidad)\n• ✅ ISO 14067 (huella de carbono)\n• ✅ FDA (para exportación USA)\n• ✅ Sin BPA / Sin ftalatos\n\n**Documentación:**\nPodemos facilitar declaraciones de conformidad, fichas técnicas y certificados para tus auditorías o exportaciones.\n\n¿Necesitas algún certificado específico para tu mercado?`;
+            }
+            if (intencion === "MINIMOS") {
+                return `**📦 Mínimos de pedido:**\n\n**Pedido estándar (productos de catálogo):**\n• Mínimo para envío gratuito: 300€\n• Por debajo de 300€: gastos de envío 8.90€ (península)\n\n**Mínimos por producto (unidades):**\n• Cajas/bolsas: cajas completas (varía 100-500 uds)\n• Vasos: paquetes de 50 uds\n• Papeles: paquetes de 500 uds\n\n**Personalización:**\n• Bolsas papel: 500 uds | Cajas: 1.000 uds\n• Vasos: 5.000 uds | Palillos: 10.000 uds\n\n**Para productos a medida:** 3.000-5.000 uds según complejidad\n\n¿Qué producto te interesa? Te confirmo el mínimo exacto.`;
+            }
+
+            // Buscar productos
+            const prods = buscarProductos(mensaje);
+            if (prods.length > 0) {
+                if (prods.length === 1) {
+                    const p = prods[0];
+                    const dimStr = formatDim(p.dimensiones);
+                    return `He encontrado este producto que puede interesarte:\n\n**🔹 ${p.nombre}** (${p.id})\n📂 Categoría: ${p.categoria} > ${p.subcategoria}\n📐 Dimensiones: ${dimStr}\n🧱 Material: ${p.material}\n⚡ Resistencia: ${p.resistencia}\n📦 Capacidad: ${p.capacidad}\n\n**Certificaciones:**\n${p.certificaciones.map(c => '  ✅ ' + c).join('\n')}\n\n**🌱 Huella de carbono:** ${p.huella_carbono.valor} (${p.huella_carbono.certificacion})\n♻️ Ciclo de vida: ${p.ciclo_vida}\n\n**🎨 Personalización:**\n  • Mínimo: ${p.personalizacion.minimo_unidades} unidades\n  • Técnicas: ${p.personalizacion.tecnicas.join(', ')}\n  • Plazo: ${p.personalizacion.plazo}\n\n**💰 Precio orientativo:** ${p.precio_indicativo}\n📦 Stock: ${p.stock.disponible ? 'Sí' : 'Consultar'} (envío 24-48h)\n\n**¿Te gustaría:**\n1️⃣ Más detalles técnicos de este producto\n2️⃣ Ver productos similares\n3️⃣ Solicitar presupuesto personalizado`;
+                } else {
+                    let resp = `He encontrado **${prods.length} productos** relacionados:\n\n`;
+                    prods.forEach((p, i) => {
+                        const dimStr = formatDim(p.dimensiones);
+                        resp += `**${i+1}. ${p.nombre}** (${p.id})\n`;
+                        resp += `   📐 ${dimStr} | 🧱 ${p.material.substring(0,40)}...\n`;
+                        resp += `   💰 ${p.precio_indicativo} | 🌱 ${p.huella_carbono.valor}\n\n`;
+                    });
+                    resp += "¿Sobre cuál te gustaría saber más detalles? (dime el número o el nombre)";
+                    return resp;
+                }
+            }
+
+            return `No estoy seguro de haber entendido bien. 😅 Puedo ayudarte con:\n\n🔍 **Buscar productos** — Dime qué necesitas (ej: "cajas para hamburguesas", "vasos café", "bolsas take away")\n📐 **Especificaciones técnicas** — Dimensiones, materiales, resistencia\n🌱 **Sostenibilidad** — Huella de carbono, certificaciones, ciclo de vida\n🎨 **Personalización** — Logo, diseño, mínimos\n💰 **Precios y presupuestos**\n📦 **Plazos de entrega** y disponibilidad\n📋 **Normativa alimentaria** y certificaciones\n\n**¿Qué necesitas exactamente?** Puedes escribirme como si hablaras con un comercial.`;
+        }
+
+        // ============================================================
+        // UI INTERACTIONS
+        // ============================================================
+        const messagesDiv = document.getElementById('messages');
+        const input = document.getElementById('input');
+        const typing = document.getElementById('typing');
+
+        function addMessage(text, isBot) {
+            const div = document.createElement('div');
+            div.className = `message ${isBot ? 'message-bot' : 'message-user'}`;
+            div.innerHTML = text.replace(/\n/g, '<br>');
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function showTyping() {
+            typing.style.display = 'flex';
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function hideTyping() {
+            typing.style.display = 'none';
+        }
+
+        function sendMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            addMessage(text, false);
+            input.value = '';
+
+            showTyping();
+
+            // Simular delay de respuesta
+            setTimeout(() => {
+                hideTyping();
+                const respuesta = generarRespuesta(text);
+                addMessage(respuesta, true);
+            }, 800 + Math.random() * 600);
+        }
+
+        // Mensaje inicial
+        window.onload = () => {
+            setTimeout(() => {
+                addMessage(generarRespuesta("hola"), true);
+            }, 500);
+        };
+    </script>
+</body>
+</html>
